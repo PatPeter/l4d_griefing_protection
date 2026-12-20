@@ -1,0 +1,9 @@
+*
+!addons/
+!addons/sourcemod/
+!addons/sourcemod/scripting/
+!addons/sourcemod/scripting/l4d_griefing_protection.sp
+!README.md
+!CLAUDE.md
+!build.sh
+!.gitignore
