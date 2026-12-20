@@ -25,6 +25,10 @@ session. `--no-push` compiles only. `.gitignore` is a whitelist: add new tracked
   `lunge_pounce`), and left4dhooks `L4D2_OnStagger_Post` / `L4D2_OnPlayerFling_Post` stamp
   the last SI or teammate interaction. `OnPlayerRunCmdPost` records the last on-ground time and
   position, and whether IN_JUMP was held on the first airborne tick.
+- Charger exception (`_charger_allow`, default on): `MarkInfected` also stamps
+  `g_fLastChargerTime` when the attacker's `m_zombieClass` is 6 (Charger). `IsChargerFall` is true
+  for a current carry/pummel or a Charger touch within `_window` of the last on-ground time. Such
+  falls are not teleported, so the survivor dies.
 - Pin netprops (`m_jockeyAttacker`, `m_carryAttacker`, `m_pummelAttacker`, `m_tongueOwner`,
   `m_pounceAttacker`) are checked at decision time, then released before teleporting.
 - The "voluntary fall scream" idea was checked: the game files only have the generic

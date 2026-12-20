@@ -22,12 +22,13 @@
 #include <sdkhooks>
 #include <left4dhooks>
 
-#define PLUGIN_VERSION "1.0"
+#define PLUGIN_VERSION "1.1"
 #define PLUGIN_PREFIX  "[Griefing Protection]"
 #define LOG_FILE       "logs/l4d_griefing_protection.log"
 
 #define TEAM_SURVIVOR 2
 #define TEAM_INFECTED 3
+#define ZC_CHARGER    6
 
 enum FallCause
 {
@@ -59,6 +60,7 @@ ConVar g_cvFallback;
 ConVar g_cvSelfDamage;
 ConVar g_cvSelfKick;
 ConVar g_cvSelfBan;
+ConVar g_cvChargerAllow;
 ConVar g_cvIncapMaxFall;   // game ConVar survivor_incap_max_fall_damage
 
 // Per-client tracking
@@ -69,6 +71,8 @@ float g_fLastSITime[MAXPLAYERS + 1];
 int   g_iLastSIUser[MAXPLAYERS + 1];       // userid
 char  g_sLastSIHow[MAXPLAYERS + 1][32];
 float g_fLastMateTime[MAXPLAYERS + 1];
+float g_fLastChargerTime[MAXPLAYERS + 1];  // last Charger hit/impact/carry/fling
+int   g_iLastChargerUser[MAXPLAYERS + 1];
 int   g_iLastMateUser[MAXPLAYERS + 1];
 char  g_sLastMateHow[MAXPLAYERS + 1][32];
 float g_fProtectUntil[MAXPLAYERS + 1];     // ignore fall/trigger damage until then
@@ -107,6 +111,8 @@ public void OnPluginStart()
 		"Write every death fall to " ... LOG_FILE ... ": 0 = off, 1 = on.", 0, true, 0.0, true, 1.0);
 	g_cvImmunity = CreateConVar("l4d_griefing_protection_immunity", "1.5",
 		"Seconds of fall/trigger_hurt immunity after a teleport.", 0, true, 0.0, true, 10.0);
+	g_cvChargerAllow = CreateConVar("l4d_griefing_protection_charger_allow", "1",
+		"Let a fall kill the survivor if a Charger carried, pummelled, hit or ricocheted them within _window seconds of leaving the ground: 0 = no (teleport as usual), 1 = yes.", 0, true, 0.0, true, 1.0);
 	g_cvFallback = CreateConVar("l4d_griefing_protection_fallback", "1",
 		"No teammate to teleport to: 0 = let them die, 1 = put them back where they last stood.", 0, true, 0.0, true, 1.0);
 
@@ -161,6 +167,8 @@ void ResetClient(int client)
 	g_iLastSIUser[client]   = 0;
 	g_sLastSIHow[client][0] = '\0';
 	g_fLastMateTime[client] = -1000.0;
+	g_fLastChargerTime[client] = -1000.0;
+	g_iLastChargerUser[client] = 0;
 	g_iLastMateUser[client] = 0;
 	g_sLastMateHow[client][0] = '\0';
 	g_fProtectUntil[client] = 0.0;
@@ -203,6 +211,11 @@ void MarkInfected(int victim, int attacker, const char[] how)
 	if (!IsSurvivor(victim))
 		return;
 	g_fLastSITime[victim] = GetGameTime();
+	if (IsCharger(attacker))
+	{
+		g_fLastChargerTime[victim] = GetGameTime();
+		g_iLastChargerUser[victim] = GetClientUserId(attacker);
+	}
 	g_iLastSIUser[victim] = (attacker > 0 && attacker <= MaxClients && IsClientInGame(attacker)) ? GetClientUserId(attacker) : 0;
 	strcopy(g_sLastSIHow[victim], sizeof(g_sLastSIHow[]), how);
 }
@@ -341,9 +354,21 @@ bool HandleDeathFall(int client, const char[] via)
 	char name[MAX_NAME_LENGTH];
 	GetClientName(client, name, sizeof(name));
 
+	// A Charger kill (carry off a ledge, or a ricochet off the map) is a legit play: let it happen.
+	int charger = 0;
+	bool chargerKill = g_cvChargerAllow.BoolValue && IsChargerFall(client, charger);
+	if (chargerKill)
+	{
+		cause = Cause_Infected;
+		if (charger > 0)
+			FormatEx(who, sizeof(who), "Charger %N", charger);
+		else
+			strcopy(who, sizeof(who), "a Charger");
+	}
+
 	bool saved = false;
 	int target = 0;
-	if (g_cvAction[cause].BoolValue)
+	if (g_cvAction[cause].BoolValue && !chargerKill)
 	{
 		ReleasePins(client);
 		target = FindTeleportTarget(client);
@@ -374,7 +399,9 @@ bool HandleDeathFall(int client, const char[] via)
 	}
 
 	char result[96];
-	if (!saved)
+	if (chargerKill)
+		strcopy(result, sizeof(result), "allowed (Charger kill)");
+	else if (!saved)
 		strcopy(result, sizeof(result), g_cvAction[cause].BoolValue ? "no safe spot, not saved" : "not saved");
 	else if (target > 0)
 		FormatEx(result, sizeof(result), "teleported to %N", target);
@@ -510,6 +537,41 @@ FallCause ClassifyFall(int client, char[] who, int maxlen)
 	}
 
 	return Cause_Self;
+}
+
+/**
+ * True if a Charger is carrying/pummelling the survivor, or hit, impacted or flung
+ * them within _window seconds before they left the ground. charger = that Charger, if known.
+ */
+bool IsChargerFall(int client, int &charger)
+{
+	static const char props[][] = { "m_carryAttacker", "m_pummelAttacker" };
+	for (int i = 0; i < sizeof(props); i++)
+	{
+		if (!HasEntProp(client, Prop_Send, props[i]))
+			continue;
+		int si = GetEntPropEnt(client, Prop_Send, props[i]);
+		if (si > 0 && si <= MaxClients && IsClientInGame(si))
+		{
+			charger = si;
+			return true;
+		}
+	}
+
+	if (g_fLastChargerTime[client] >= g_fLastGround[client] - g_cvWindow.FloatValue)
+	{
+		charger = GetClientOfUserId(g_iLastChargerUser[client]);
+		return true;
+	}
+	return false;
+}
+
+bool IsCharger(int client)
+{
+	return client > 0 && client <= MaxClients && IsClientInGame(client)
+		&& GetClientTeam(client) == TEAM_INFECTED
+		&& HasEntProp(client, Prop_Send, "m_zombieClass")
+		&& GetEntProp(client, Prop_Send, "m_zombieClass") == ZC_CHARGER;
 }
 
 void DescribeAttacker(int userid, const char[] how, const char[] unknown, char[] who, int maxlen)

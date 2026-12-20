@@ -27,6 +27,12 @@ Requires **left4dhooks**.
 
 If both an SI and a teammate touched them, the more recent one counts.
 
+**Charger kills are allowed.** If a Charger is carrying or pummelling the survivor, or hit,
+impacted or flung them (for example a ricochet off the map at the start of The Parish) within
+`_window` seconds before they left the ground, the fall is let through and the survivor dies. It is
+still logged, with `allowed (Charger kill)`. Set `l4d_griefing_protection_charger_allow 0` to
+teleport these survivors too.
+
 Pinned survivors are released first (`L4D2_Jockey_EndRide` / `EndCarry` / `EndPummel`), so
 the Jockey or Charger keeps falling alone.
 
@@ -48,6 +54,7 @@ Written to `cfg/sourcemod/l4d_griefing_protection.cfg` on first load.
 | `l4d_griefing_protection_infected` | `1` | Taken or knocked off by SI: 0 = let them die, 1 = teleport |
 | `l4d_griefing_protection_teammate` | `1` | Knocked off by a survivor: 0 = let them die, 1 = teleport |
 | `l4d_griefing_protection_ledge` | `1` | Fell from a ledge hang: 0 = let them die, 1 = teleport |
+| `l4d_griefing_protection_charger_allow` | `1` | Let a Charger kill happen (no teleport) if a Charger carried, pummelled, hit or ricocheted the survivor within `_window` seconds of them leaving the ground |
 | `l4d_griefing_protection_window` | `3.0` | Seconds before leaving the ground in which an SI/teammate hit still counts |
 | `l4d_griefing_protection_fallback` | `1` | No teammate to go to: 1 = put them back where they last stood, 0 = let them die |
 | `l4d_griefing_protection_immunity` | `1.5` | Seconds of fall/trigger_hurt immunity after a teleport |
