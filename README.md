@@ -70,3 +70,8 @@ The punishments only apply to the `self` cause and to humans, never to bots.
 
 `./build.sh` compiles, copies the plugin to the server and reloads it. `./build.sh --no-push`
 only compiles.
+
+Because the name has no `l4d2_` prefix, `build.sh` pushes to and reloads on **both** the L4D2 server
+(`left4dead2`) and the L4D server (`left4dead`). It always compiles with the L4D2 server's compiler and
+includes. `SERVER_SM=/path/to/addons/sourcemod` pushes to that one server only; `SERVER_SCREEN=name`
+names its screen session.

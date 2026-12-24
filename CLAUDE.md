@@ -14,6 +14,11 @@ p=2688328, which can't be fetched automatically), so this one was written from s
 server, and types `sm plugins reload l4d_griefing_protection` into the `left4dead2` screen
 session. `--no-push` compiles only. `.gitignore` is a whitelist: add new tracked files to it.
 
+Because the name has no `l4d2_` prefix, `build.sh` pushes to and reloads on **both** the L4D2 server
+(`left4dead2`) and the L4D server (`left4dead`). It always compiles with the L4D2 server's compiler and
+includes. `SERVER_SM=/path/to/addons/sourcemod` pushes to that one server only; `SERVER_SCREEN=name`
+names its screen session.
+
 ## How it works
 
 - Death fall triggers: `L4D_OnFatalFalling` (death-fall camera, mid-air; return Plugin_Handled
